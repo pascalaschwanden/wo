@@ -30,7 +30,7 @@ export function buildNextRows(entries, helpers) {
         "Finger Curl - barbell",
         "Palm-up Wrist Curl",
             "Palm-down Wrist Curl",
-        "Leg Curl - Cable DIY",
+        //"Leg Curl - Cable DIY",
         //"Leg Raises",
         //"Bicep Curl",
         "Barbell Row",
