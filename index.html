@@ -2048,7 +2048,7 @@ function renderMeasurements() {
     });
 
     // Default to all time.
-    weightRangeSelect.value = String(weightRanges.length - 1);
+    weightRangeSelect.value = String(1);
 
     weightRangeContainer.append(weightRangeLabel, weightRangeSelect);
 
@@ -2106,6 +2106,9 @@ function renderMeasurements() {
 
     measurementsContent.appendChild(weightChart.panel);
     measurementsCharts.weight = weightChart.chart;
+
+    //  set the default
+    weightRangeSelect.dispatchEvent(new Event("change"));
 
     // --------------------------------------------------
     // WEIGHT TREND CALCULATIONS
