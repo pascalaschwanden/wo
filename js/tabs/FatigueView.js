@@ -182,8 +182,9 @@ function createCardioChart(canvas, data, period) {
         data: {
             labels,
             datasets: [{
-                label: "Cardio",
-                data: data.map((item) => item.cardioSets),
+                label: "Cardio (hours)",
+                // One cardio set represents 2 minutes: 30 sets = 1 hour.
+                data: data.map((item) => item.cardioSets / 30),
                 backgroundColor: "#fd7e14",
                 stack: "cardio"
             }]
@@ -197,7 +198,7 @@ function createCardioChart(canvas, data, period) {
                 },
                 tooltip: {
                     callbacks: {
-                        label: (item) => `Cardio: ${item.parsed.y} sets`
+                        label: (item) => `Cardio: ${item.parsed.y.toFixed(1)} hours`
                     }
                 }
             },
@@ -213,11 +214,11 @@ function createCardioChart(canvas, data, period) {
                     stacked: true,
                     beginAtZero: true,
                     ticks: {
-                        precision: 0
+                        callback: (value) => `${value}h`
                     },
                     title: {
                         display: true,
-                        text: "Cardio Sets"
+                        text: "Cardio Hours"
                     }
                 }
             }
