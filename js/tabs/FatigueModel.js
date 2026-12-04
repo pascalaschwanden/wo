@@ -1,3 +1,4 @@
+
 const FATIGUE_MULTIPLIERS = {
     "Front Delt": 0.65,
     "Side Delt": 0.4,
@@ -67,6 +68,7 @@ function getCounterMetadata(volumeSections, volumePlannerItems, getVolumeCounter
             const plannerItem = volumePlannerItems.find((item) =>
                 item.section === sectionName && item.label === label
             );
+
             const group = sectionName === "Other" && label === "Cardio 2m"
                 ? "cardio"
                 : plannerItem?.type;
@@ -83,34 +85,103 @@ function getCounterMetadata(volumeSections, volumePlannerItems, getVolumeCounter
     return metadata;
 }
 
+// Aggregate weekly upper and lower sets into calendar months or years.
+
+function buildPeriodSetTotals(weeks, period) {
+    const totals = new Map();
+
+    weeks.forEach((week) => {
+        const date = new Date(week.timestamp * 1000);
+        const year = date.getFullYear();
+        const month = date.getMonth();
+
+        const key = period === "year"
+            ? `${year}`
+            : `${year}-${String(month + 1).padStart(2, "0")}`;
+
+        if (!totals.has(key)) {
+            totals.set(key, {
+                key,
+                timestamp: Math.floor(
+                    new Date(year, period === "year" ? 0 : month, 1).getTime() / 1000
+                ),
+                upperSets: 0,
+                lowerSets: 0,
+                cardioSets: 0
+            });
+        }
+
+        const periodTotals = totals.get(key);
+        periodTotals.upperSets += week.upperSets;
+        periodTotals.lowerSets += week.lowerSets;
+        periodTotals.cardioSets += week.cardioSets;
+    });
+
+    return Array.from(totals.values());
+}
+
 export function buildFatigueState(weekHistory, config) {
-    const { volumeSections, volumePlannerItems, getVolumeCounterKey, currentWeekKey } = config;
+    const {
+        volumeSections,
+        volumePlannerItems,
+        getVolumeCounterKey,
+        currentWeekKey
+    } = config;
+
     const validWeeks = weekHistory
         .map((week) => ({ ...week, date: parseWeekDate(week.id) }))
         .filter((week) => week.date)
         .sort((a, b) => a.date - b.date);
 
     const currentWeekDate = parseWeekDate(currentWeekKey);
-    const countersByWeek = new Map(validWeeks.map((week) => [getWeekKey(week.date), week.counters || {}]));
+
+    const countersByWeek = new Map(
+        validWeeks.map((week) => [getWeekKey(week.date), week.counters || {}])
+    );
+
     const volumeAverages = currentWeekDate
         ? getMovementPatterns(volumeSections, getVolumeCounterKey).map((pattern) => ({
             label: pattern.label,
-            fourWeekAverage: getWeeklyAverage(countersByWeek, currentWeekDate, pattern.counterKey, 4),
-            twelveWeekAverage: getWeeklyAverage(countersByWeek, currentWeekDate, pattern.counterKey, 12),
-            twentyFourWeekAverage: getWeeklyAverage(countersByWeek, currentWeekDate, pattern.counterKey, 24)
+            fourWeekAverage: getWeeklyAverage(
+                countersByWeek, currentWeekDate, pattern.counterKey, 4
+            ),
+            twelveWeekAverage: getWeeklyAverage(
+                countersByWeek, currentWeekDate, pattern.counterKey, 12
+            ),
+            twentyFourWeekAverage: getWeeklyAverage(
+                countersByWeek, currentWeekDate, pattern.counterKey, 24
+            )
         }))
         : [];
 
-    if (validWeeks.length === 0) return { weeks: [], volumeAverages };
+    if (validWeeks.length === 0) {
+        return {
+            weeks: [],
+            volumeAverages,
+            monthlySetTotals: [],
+            yearlySetTotals: []
+        };
+    }
 
-    const counterMetadata = getCounterMetadata(volumeSections, volumePlannerItems, getVolumeCounterKey);
+    const counterMetadata = getCounterMetadata(
+        volumeSections,
+        volumePlannerItems,
+        getVolumeCounterKey
+    );
+
     const totalsByWeek = new Map();
     const firstWeek = validWeeks[0].date;
     const lastWeek = validWeeks[validWeeks.length - 1].date;
 
-    for (const cursor = new Date(firstWeek); cursor <= lastWeek; cursor.setDate(cursor.getDate() + 7)) {
+    for (
+        const cursor = new Date(firstWeek);
+        cursor <= lastWeek;
+        cursor.setDate(cursor.getDate() + 7)
+    ) {
         const date = new Date(cursor);
+
         const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
         totalsByWeek.set(key, {
             timestamp: Math.floor(date.getTime() / 1000),
             upperSets: 0,
@@ -123,12 +194,14 @@ export function buildFatigueState(weekHistory, config) {
 
     validWeeks.forEach((week) => {
         const key = `${week.date.getFullYear()}-${String(week.date.getMonth() + 1).padStart(2, "0")}-${String(week.date.getDate()).padStart(2, "0")}`;
+
         const totals = totalsByWeek.get(key);
         if (!totals) return;
 
         Object.entries(week.counters || {}).forEach(([counterKey, value]) => {
             const metadata = counterMetadata.get(counterKey);
             const sets = Number(value) || 0;
+
             if (!metadata || sets <= 0) return;
 
             if (metadata.group === "cardio") {
@@ -138,10 +211,18 @@ export function buildFatigueState(weekHistory, config) {
 
             const setKey = metadata.group === "upper" ? "upperSets" : "lowerSets";
             const fatigueKey = metadata.group === "upper" ? "upperFatigue" : "lowerFatigue";
+
             totals[setKey] += sets;
             totals[fatigueKey] += sets * metadata.fatigue;
         });
     });
 
-    return { weeks: Array.from(totalsByWeek.values()), volumeAverages };
+    const weeks = Array.from(totalsByWeek.values());
+
+    return {
+        weeks,
+        volumeAverages,
+        monthlySetTotals: buildPeriodSetTotals(weeks, "month"),
+        yearlySetTotals: buildPeriodSetTotals(weeks, "year")
+    };
 }

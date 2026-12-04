@@ -1,3 +1,4 @@
+
 function destroyCharts(charts) {
     Object.values(charts).forEach((chart) => chart?.destroy());
 }
@@ -46,9 +47,188 @@ function createChartPanel(title) {
     return panel;
 }
 
+// Creates the monthly/yearly Total Sets chart panel.
+function createPeriodSetChartPanel() {
+    const panel = document.createElement("section");
+    panel.className = "chart-panel";
+
+    panel.innerHTML = `
+        <div class="fatigue-period-header">
+            <h3>Total Sets</h3>
+            <div class="fatigue-period-toggle">
+                <button type="button" data-period="month" class="active">Months</button>
+                <button type="button" data-period="year">Years</button>
+            </div>
+        </div>
+        <div class="chart-canvas-wrap">
+            <canvas></canvas>
+        </div>
+    `;
+
+    return panel;
+}
+
+// Creates the monthly/yearly stacked Total Sets chart.
+function createPeriodSetChart(canvas, data, period) {
+    const labels = data.map((item) => {
+        const date = new Date(item.timestamp * 1000);
+
+        return period === "year"
+            ? String(date.getFullYear())
+            : date.toLocaleDateString("en-US", {
+                month: "short",
+                year: "numeric"
+            });
+    });
+
+    return new Chart(canvas, {
+        type: "bar",
+        data: {
+            labels,
+            datasets: [
+                {
+                    label: "Upper body",
+                    data: data.map((item) => item.upperSets),
+                    backgroundColor: "#007bff",
+                    stack: "sets"
+                },
+                {
+                    label: "Lower body",
+                    data: data.map((item) => item.lowerSets),
+                    backgroundColor: "#28a745",
+                    stack: "sets"
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: true
+                },
+                tooltip: {
+                    callbacks: {
+                        footer: (items) => {
+                            const total = items.reduce(
+                                (sum, item) => sum + item.parsed.y,
+                                0
+                            );
+                            return `Total: ${total} sets`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    stacked: true,
+                    title: {
+                        display: true,
+                        text: period === "year" ? "Year" : "Month"
+                    }
+                },
+                y: {
+                    stacked: true,
+                    beginAtZero: true,
+                    ticks: {
+                        precision: 0
+                    },
+                    title: {
+                        display: true,
+                        text: "Total Sets"
+                    }
+                }
+            }
+        }
+    });
+}
+
+// Creates the monthly/yearly Cardio chart panel.
+function createCardioChartPanel() {
+    const panel = document.createElement("section");
+    panel.className = "chart-panel";
+
+    panel.innerHTML = `
+        <div class="fatigue-period-header">
+            <h3>Cardio</h3>
+            <div class="fatigue-period-toggle">
+                <button type="button" data-period="month" class="active">Months</button>
+                <button type="button" data-period="year">Years</button>
+            </div>
+        </div>
+        <div class="chart-canvas-wrap">
+            <canvas></canvas>
+        </div>
+    `;
+
+    return panel;
+}
+
+// Creates the monthly/yearly Cardio bar chart.
+function createCardioChart(canvas, data, period) {
+    const labels = data.map((item) => {
+        const date = new Date(item.timestamp * 1000);
+
+        return period === "year"
+            ? String(date.getFullYear())
+            : date.toLocaleDateString("en-US", {
+                month: "short",
+                year: "numeric"
+            });
+    });
+
+    return new Chart(canvas, {
+        type: "bar",
+        data: {
+            labels,
+            datasets: [{
+                label: "Cardio",
+                data: data.map((item) => item.cardioSets),
+                backgroundColor: "#fd7e14",
+                stack: "cardio"
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    callbacks: {
+                        label: (item) => `Cardio: ${item.parsed.y} sets`
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    stacked: true,
+                    title: {
+                        display: true,
+                        text: period === "year" ? "Year" : "Month"
+                    }
+                },
+                y: {
+                    stacked: true,
+                    beginAtZero: true,
+                    ticks: {
+                        precision: 0
+                    },
+                    title: {
+                        display: true,
+                        text: "Cardio Sets"
+                    }
+                }
+            }
+        }
+    });
+}
+
 function createVolumeAveragesTable(rows) {
     const section = document.createElement("section");
     section.className = "analysis-table-wrap fatigue-volume-averages";
+
     section.innerHTML = `
         <h3>Average Weekly Movement Count</h3>
         <table class="analysis-table">
@@ -72,12 +252,14 @@ function createVolumeAveragesTable(rows) {
             </tbody>
         </table>
     `;
+
     return section;
 }
 
 function createTestPanel(title, type, results, getDateLabel, onSubmitTest) {
     const panel = document.createElement("section");
     panel.className = "chart-panel";
+
     panel.innerHTML = `
         <h3>${title}</h3>
         <form class="fatigue-test-form">
@@ -89,9 +271,12 @@ function createTestPanel(title, type, results, getDateLabel, onSubmitTest) {
     const form = panel.querySelector("form");
     const input = panel.querySelector("input");
     const submitButton = panel.querySelector("button");
+
     form.addEventListener("submit", async (event) => {
         event.preventDefault();
+
         const value = Number(input.value);
+
         if (!Number.isInteger(value) || value < 0) {
             input.setCustomValidity("Enter a whole number that is zero or greater.");
             input.reportValidity();
@@ -100,6 +285,7 @@ function createTestPanel(title, type, results, getDateLabel, onSubmitTest) {
 
         input.setCustomValidity("");
         submitButton.disabled = true;
+
         try {
             await onSubmitTest(type, value);
             form.reset();
@@ -118,6 +304,7 @@ function createTestPanel(title, type, results, getDateLabel, onSubmitTest) {
 
     const chartWrap = document.createElement("div");
     chartWrap.className = "chart-canvas-wrap";
+
     const canvas = document.createElement("canvas");
     chartWrap.appendChild(canvas);
     panel.appendChild(chartWrap);
@@ -126,13 +313,17 @@ function createTestPanel(title, type, results, getDateLabel, onSubmitTest) {
     const chartEnd = results.length > 1
         ? results[results.length - 1].timestamp
         : chartStart + (24 * 60 * 60);
+
     const chart = buildChart(
         canvas,
         chartStart,
         chartEnd,
         [{
             label: "Result",
-            data: results.map((result) => ({ x: result.timestamp, y: result.value })),
+            data: results.map((result) => ({
+                x: result.timestamp,
+                y: result.value
+            })),
             borderColor: "#007bff",
             backgroundColor: "#007bff",
             tension: 0.15,
@@ -148,20 +339,108 @@ function createTestPanel(title, type, results, getDateLabel, onSubmitTest) {
 
 export function renderFatigueView(container, currentCharts, state, helpers) {
     const { getDateLabel, testResults, onSubmitTest } = helpers;
+
     destroyCharts(currentCharts);
     container.innerHTML = "";
+
+    // ==========================================
+    // 1. Total Sets chart
+    // ==========================================
+
+    const periodSetPanel = createPeriodSetChartPanel();
+    container.appendChild(periodSetPanel);
+
+    let periodSetChart = createPeriodSetChart(
+        periodSetPanel.querySelector("canvas"),
+        state.monthlySetTotals || [],
+        "month"
+    );
+
+    const periodButtons = periodSetPanel.querySelectorAll(
+        ".fatigue-period-toggle button"
+    );
+
+    periodButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+            const period = button.dataset.period;
+
+            periodButtons.forEach((b) => {
+                b.classList.toggle("active", b === button);
+            });
+
+            periodSetChart.destroy();
+
+            periodSetChart = createPeriodSetChart(
+                periodSetPanel.querySelector("canvas"),
+                period === "year"
+                    ? state.yearlySetTotals || []
+                    : state.monthlySetTotals || [],
+                period
+            );
+        });
+    });
+
+    // ==========================================
+    // 2. Cardio chart
+    // ==========================================
+
+    const cardioPanel = createCardioChartPanel();
+    container.appendChild(cardioPanel);
+
+    let cardioChart = createCardioChart(
+        cardioPanel.querySelector("canvas"),
+        state.monthlySetTotals || [],
+        "month"
+    );
+
+    const cardioButtons = cardioPanel.querySelectorAll(
+        ".fatigue-period-toggle button"
+    );
+
+    cardioButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+            const period = button.dataset.period;
+
+            cardioButtons.forEach((b) => {
+                b.classList.toggle("active", b === button);
+            });
+
+            cardioChart.destroy();
+
+            cardioChart = createCardioChart(
+                cardioPanel.querySelector("canvas"),
+                period === "year"
+                    ? state.yearlySetTotals || []
+                    : state.monthlySetTotals || [],
+                period
+            );
+        });
+    });
+
+    // ==========================================
+    // 3. Average Weekly Movement Count
+    // ==========================================
 
     if (state.volumeAverages.length > 0) {
         container.appendChild(createVolumeAveragesTable(state.volumeAverages));
     }
 
+    // ==========================================
+    // 4. Weekly charts
+    // ==========================================
+
     let weeklySets = null;
     let weeklyFatigue = null;
+
     if (state.weeks.length === 0) {
-        container.insertAdjacentHTML("beforeend", "<p>No weekly volume counts found.</p>");
+        container.insertAdjacentHTML(
+            "beforeend",
+            "<p>No weekly volume counts found.</p>"
+        );
     } else {
         const weeklySetsPanel = createChartPanel("Weekly Set Count");
         const weeklyFatiguePanel = createChartPanel("Weekly Fatigue");
+
         container.appendChild(weeklySetsPanel);
         container.appendChild(weeklyFatiguePanel);
 
@@ -169,38 +448,112 @@ export function renderFatigueView(container, currentCharts, state, helpers) {
         const chartEnd = state.weeks.length > 1
             ? state.weeks[state.weeks.length - 1].timestamp
             : chartStart + (7 * 24 * 60 * 60);
-        const baseDatasetOptions = { tension: 0.2, pointRadius: 3 };
+
+        const baseDatasetOptions = {
+            tension: 0.2,
+            pointRadius: 3
+        };
 
         weeklySets = buildChart(
-            weeklySetsPanel.querySelector("canvas"), chartStart, chartEnd,
+            weeklySetsPanel.querySelector("canvas"),
+            chartStart,
+            chartEnd,
             [
-                { ...baseDatasetOptions, label: "Upper body", data: state.weeks.map((week) => ({ x: week.timestamp, y: week.upperSets })), borderColor: "#007bff", backgroundColor: "#007bff" },
-                { ...baseDatasetOptions, label: "Lower body", data: state.weeks.map((week) => ({ x: week.timestamp, y: week.lowerSets })), borderColor: "#28a745", backgroundColor: "#28a745" },
-                { ...baseDatasetOptions, label: "Cardio 2m", data: state.weeks.map((week) => ({ x: week.timestamp, y: week.cardioSets })), borderColor: "#fd7e14", backgroundColor: "#fd7e14" }
+                {
+                    ...baseDatasetOptions,
+                    label: "Upper body",
+                    data: state.weeks.map((week) => ({
+                        x: week.timestamp,
+                        y: week.upperSets
+                    })),
+                    borderColor: "#007bff",
+                    backgroundColor: "#007bff"
+                },
+                {
+                    ...baseDatasetOptions,
+                    label: "Lower body",
+                    data: state.weeks.map((week) => ({
+                        x: week.timestamp,
+                        y: week.lowerSets
+                    })),
+                    borderColor: "#28a745",
+                    backgroundColor: "#28a745"
+                },
+                {
+                    ...baseDatasetOptions,
+                    label: "Cardio 2m",
+                    data: state.weeks.map((week) => ({
+                        x: week.timestamp,
+                        y: week.cardioSets
+                    })),
+                    borderColor: "#fd7e14",
+                    backgroundColor: "#fd7e14"
+                }
             ],
-            "Sets", getDateLabel
+            "Sets",
+            getDateLabel
         );
 
         weeklyFatigue = buildChart(
-            weeklyFatiguePanel.querySelector("canvas"), chartStart, chartEnd,
+            weeklyFatiguePanel.querySelector("canvas"),
+            chartStart,
+            chartEnd,
             [
-                { ...baseDatasetOptions, label: "Upper body fatigue", data: state.weeks.map((week) => ({ x: week.timestamp, y: week.upperFatigue })), borderColor: "#6f42c1", backgroundColor: "#6f42c1" },
-                { ...baseDatasetOptions, label: "Lower body fatigue", data: state.weeks.map((week) => ({ x: week.timestamp, y: week.lowerFatigue })), borderColor: "#dc3545", backgroundColor: "#dc3545" }
+                {
+                    ...baseDatasetOptions,
+                    label: "Upper body fatigue",
+                    data: state.weeks.map((week) => ({
+                        x: week.timestamp,
+                        y: week.upperFatigue
+                    })),
+                    borderColor: "#6f42c1",
+                    backgroundColor: "#6f42c1"
+                },
+                {
+                    ...baseDatasetOptions,
+                    label: "Lower body fatigue",
+                    data: state.weeks.map((week) => ({
+                        x: week.timestamp,
+                        y: week.lowerFatigue
+                    })),
+                    borderColor: "#dc3545",
+                    backgroundColor: "#dc3545"
+                }
             ],
-            "Fatigue units", getDateLabel
+            "Fatigue units",
+            getDateLabel
         );
     }
 
+    // ==========================================
+    // 5. Test panels
+    // ==========================================
+
     const carbonDioxide = createTestPanel(
-        "Carbon dioxide tolerance test", "carbonDioxide",
-        testResults.filter((result) => result.type === "carbonDioxide"), getDateLabel, onSubmitTest
+        "Carbon dioxide tolerance test",
+        "carbonDioxide",
+        testResults.filter((result) => result.type === "carbonDioxide"),
+        getDateLabel,
+        onSubmitTest
     );
+
     const gripStrength = createTestPanel(
-        "Grip Strength test", "gripStrength",
-        testResults.filter((result) => result.type === "gripStrength"), getDateLabel, onSubmitTest
+        "Grip Strength test",
+        "gripStrength",
+        testResults.filter((result) => result.type === "gripStrength"),
+        getDateLabel,
+        onSubmitTest
     );
+
     container.appendChild(carbonDioxide.panel);
     container.appendChild(gripStrength.panel);
 
-    return { weeklySets, weeklyFatigue, carbonDioxide: carbonDioxide.chart, gripStrength: gripStrength.chart };
+    return {
+        periodSetChart,
+        cardioChart,
+        weeklySets,
+        weeklyFatigue,
+        carbonDioxide: carbonDioxide.chart,
+        gripStrength: gripStrength.chart
+    };
 }
