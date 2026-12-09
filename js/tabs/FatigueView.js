@@ -47,7 +47,7 @@ function createChartPanel(title) {
     return panel;
 }
 
-// Creates the monthly/yearly Total Sets chart panel.
+// Creates the monthly/yearly/weekly Total Sets chart panel.
 function createPeriodSetChartPanel() {
     const panel = document.createElement("section");
     panel.className = "chart-panel";
@@ -56,6 +56,7 @@ function createPeriodSetChartPanel() {
         <div class="fatigue-period-header">
             <h3>Total Sets</h3>
             <div class="fatigue-period-toggle">
+                <button type="button" data-period="week">Weeks</button>
                 <button type="button" data-period="month" class="active">Months</button>
                 <button type="button" data-period="year">Years</button>
             </div>
@@ -68,17 +69,22 @@ function createPeriodSetChartPanel() {
     return panel;
 }
 
-// Creates the monthly/yearly stacked Total Sets chart.
+// Creates the monthly/yearly/weekly stacked Total Sets chart.
 function createPeriodSetChart(canvas, data, period) {
     const labels = data.map((item) => {
         const date = new Date(item.timestamp * 1000);
 
-        return period === "year"
-            ? String(date.getFullYear())
-            : date.toLocaleDateString("en-US", {
+        if (period === "year") return String(date.getFullYear());
+        if (period === "week") {
+            return date.toLocaleDateString("en-US", {
                 month: "short",
-                year: "numeric"
+                day: "numeric"
             });
+        }
+        return date.toLocaleDateString("en-US", {
+            month: "short",
+            year: "numeric"
+        });
     });
 
     return new Chart(canvas, {
@@ -124,7 +130,7 @@ function createPeriodSetChart(canvas, data, period) {
                     stacked: true,
                     title: {
                         display: true,
-                        text: period === "year" ? "Year" : "Month"
+                        text: period === "year" ? "Year" : period === "week" ? "Week" : "Month"
                     }
                 },
                 y: {
@@ -143,7 +149,7 @@ function createPeriodSetChart(canvas, data, period) {
     });
 }
 
-// Creates the monthly/yearly Cardio chart panel.
+// Creates the monthly/yearly/weekly Cardio chart panel.
 function createCardioChartPanel() {
     const panel = document.createElement("section");
     panel.className = "chart-panel";
@@ -152,6 +158,7 @@ function createCardioChartPanel() {
         <div class="fatigue-period-header">
             <h3>Cardio</h3>
             <div class="fatigue-period-toggle">
+                <button type="button" data-period="week">Weeks</button>
                 <button type="button" data-period="month" class="active">Months</button>
                 <button type="button" data-period="year">Years</button>
             </div>
@@ -164,17 +171,22 @@ function createCardioChartPanel() {
     return panel;
 }
 
-// Creates the monthly/yearly Cardio bar chart.
+// Creates the monthly/yearly/weekly Cardio bar chart.
 function createCardioChart(canvas, data, period) {
     const labels = data.map((item) => {
         const date = new Date(item.timestamp * 1000);
 
-        return period === "year"
-            ? String(date.getFullYear())
-            : date.toLocaleDateString("en-US", {
+        if (period === "year") return String(date.getFullYear());
+        if (period === "week") {
+            return date.toLocaleDateString("en-US", {
                 month: "short",
-                year: "numeric"
+                day: "numeric"
             });
+        }
+        return date.toLocaleDateString("en-US", {
+            month: "short",
+            year: "numeric"
+        });
     });
 
     return new Chart(canvas, {
@@ -207,7 +219,7 @@ function createCardioChart(canvas, data, period) {
                     stacked: true,
                     title: {
                         display: true,
-                        text: period === "year" ? "Year" : "Month"
+                        text: period === "year" ? "Year" : period === "week" ? "Week" : "Month"
                     }
                 },
                 y: {
@@ -338,6 +350,14 @@ function createTestPanel(title, type, results, getDateLabel, onSubmitTest) {
     return { panel, chart };
 }
 
+// Returns the data series for a selected period.
+// Weekly views show the latest 15 weeks.
+function getPeriodData(state, period) {
+    if (period === "year") return state.yearlySetTotals || [];
+    if (period === "week") return (state.weeks || []).slice(-15);
+    return state.monthlySetTotals || [];
+}
+
 export function renderFatigueView(container, currentCharts, state, helpers) {
     const { getDateLabel, testResults, onSubmitTest } = helpers;
 
@@ -373,9 +393,7 @@ export function renderFatigueView(container, currentCharts, state, helpers) {
 
             periodSetChart = createPeriodSetChart(
                 periodSetPanel.querySelector("canvas"),
-                period === "year"
-                    ? state.yearlySetTotals || []
-                    : state.monthlySetTotals || [],
+                getPeriodData(state, period),
                 period
             );
         });
@@ -410,9 +428,7 @@ export function renderFatigueView(container, currentCharts, state, helpers) {
 
             cardioChart = createCardioChart(
                 cardioPanel.querySelector("canvas"),
-                period === "year"
-                    ? state.yearlySetTotals || []
-                    : state.monthlySetTotals || [],
+                getPeriodData(state, period),
                 period
             );
         });

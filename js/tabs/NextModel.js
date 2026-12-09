@@ -24,6 +24,7 @@ export function buildNextRows(entries, helpers) {
         "Bicep curl - incline 60",
         //"JM Press",
         "Bench Press - Incline 45",
+        "Leg extension, incline",
         //"Overhead tricep extension - rope, two hand",
         "Overhead tricep extension - single",
         "Reverse Grip Barbell Curl",
