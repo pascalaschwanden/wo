@@ -1,11 +1,6 @@
-- allow somone to enter just one measurement.
-- fix the date on the current entries.
+- add super basic authentication to prevent others from using this app.  you can prompt for a password.
+hardcode the password as "letitgo".  i don't want to enter the password everytime, so do some cookie thing or something.
 
-
-- Tips tab
-    * tips capability
-    * weight tracker with chart.
-    * weight csv import weights.
 
 On the tips tab, put an input box long enough for me to enter tips sentences and add a button to submit.  when the button is pushed, it should persist that tip in the DB and display all tips below that input box.
 next to each tip should be an X button that allows me to remove that tip.

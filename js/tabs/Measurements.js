@@ -1,3 +1,4 @@
+
 // Measurements feature module. Keeps its Firestore data, UI, and charts out of index.html.
 export function createMeasurementsModule({
     db,
@@ -15,6 +16,7 @@ export function createMeasurementsModule({
 }) {
     const bodyMeasurementsCollection = collection(db, "bodyMeasurements");
     const bodyWeightsCollection = collection(db, "bodyWeights");
+    const bloodPressureCollection = collection(db, "bloodPressure");
 
     const viewTabs = document.getElementById("viewTabs");
     const measurementsTab = document.createElement("button");
@@ -46,13 +48,33 @@ export function createMeasurementsModule({
         .measurements-field { display: flex; flex-direction: column; gap: 4px; font-size: 14px; font-weight: 600; }
         .measurements-field input { min-width: 0; }
         .measurements-form button { align-self: flex-start; }
+        .measurements-disclosure { margin-top: 4px; }
+        .measurements-disclosure > summary {
+            cursor: pointer;
+            font-weight: 600;
+            padding: 8px 0;
+            user-select: none;
+        }
+        .measurements-delete-button {
+            color: #dc3545;
+            background: transparent;
+            border: none;
+            font-size: 22px;
+            font-weight: bold;
+            cursor: pointer;
+            padding: 2px 10px;
+            line-height: 1;
+        }
+        .measurements-delete-button:disabled { cursor: wait; opacity: 0.5; }
     `;
     document.head.appendChild(measurementStyles);
 
     let bodyMeasurements = [];
     let bodyWeights = [];
+    let bloodPressureEntries = [];
     let bodyMeasurementsLoaded = false;
     let bodyWeightsLoaded = false;
+    let bloodPressureLoaded = false;
     let measurementsCharts = { circumferences: null, weight: null };
 
     const bodyMeasurementFields = [
@@ -140,13 +162,239 @@ export function createMeasurementsModule({
     }
 
     function renderMeasurements() {
-        if (!bodyMeasurementsLoaded || !bodyWeightsLoaded) {
+        if (!bodyMeasurementsLoaded || !bodyWeightsLoaded || !bloodPressureLoaded) {
             measurementsContent.innerHTML = "<p>Loading measurements...</p>";
             return;
         }
 
         destroyMeasurementsCharts();
         measurementsContent.innerHTML = "";
+
+        // ==================================================
+        // BLOOD PRESSURE: entry form, rolling averages, history
+        // ==================================================
+
+        const bloodPressureSection = document.createElement("section");
+        bloodPressureSection.className = "chart-panel";
+        bloodPressureSection.innerHTML = `
+            <h3>Blood Pressure</h3>
+            <p>Enter systolic pressure, diastolic pressure, and heart rate.</p>
+        `;
+
+        const bloodPressureForm = document.createElement("form");
+        bloodPressureForm.className = "measurements-form";
+
+        const bloodPressureGrid = document.createElement("div");
+        bloodPressureGrid.className = "measurements-field-grid";
+
+        function createBloodPressureInput(labelText, min, max, step) {
+            const label = document.createElement("label");
+            label.className = "measurements-field";
+            label.append(document.createTextNode(labelText));
+
+            const input = document.createElement("input");
+            input.type = "number";
+            input.min = String(min);
+            if (max !== null) input.max = String(max);
+            input.step = String(step);
+            input.required = true;
+            input.inputMode = "decimal";
+            input.setAttribute("aria-label", labelText);
+            label.appendChild(input);
+            bloodPressureGrid.appendChild(label);
+            return input;
+        }
+
+        const systolicInput = createBloodPressureInput("Systolic (mmHg)", 1, 300, 1);
+        const diastolicInput = createBloodPressureInput("Diastolic (mmHg)", 1, 200, 1);
+        const heartRateInput = createBloodPressureInput("Heart rate (bpm)", 1, 250, 1);
+
+        const saveBloodPressureButton = document.createElement("button");
+        saveBloodPressureButton.type = "submit";
+        saveBloodPressureButton.textContent = "Save Blood Pressure";
+        bloodPressureForm.append(bloodPressureGrid, saveBloodPressureButton);
+
+        bloodPressureForm.addEventListener("submit", async event => {
+            event.preventDefault();
+
+            const systolic = Number(systolicInput.value);
+            const diastolic = Number(diastolicInput.value);
+            const heartRate = Number(heartRateInput.value);
+
+            if (
+                !systolicInput.value.trim() ||
+                !diastolicInput.value.trim() ||
+                !heartRateInput.value.trim() ||
+                !Number.isFinite(systolic) || systolic <= 0 || systolic > 300 ||
+                !Number.isFinite(diastolic) || diastolic <= 0 || diastolic > 200 ||
+                !Number.isFinite(heartRate) || heartRate <= 0 || heartRate > 250
+            ) {
+                alert("Enter valid positive values for systolic, diastolic, and heart rate.");
+                return;
+            }
+
+            if (diastolic >= systolic) {
+                alert("Diastolic pressure should be lower than systolic pressure. Please check the values.");
+                diastolicInput.focus();
+                return;
+            }
+
+            saveBloodPressureButton.disabled = true;
+            try {
+                const now = new Date();
+                await addDoc(bloodPressureCollection, {
+                    systolic,
+                    diastolic,
+                    heartRate,
+                    date: getDateInputValue(now),
+                    timestamp: Math.floor(now.getTime() / 1000)
+                });
+                bloodPressureForm.reset();
+            } catch (error) {
+                console.error("Error saving blood pressure: ", error);
+                alert("Failed to save blood pressure. Check database rules.");
+            } finally {
+                saveBloodPressureButton.disabled = false;
+            }
+        });
+
+        bloodPressureSection.appendChild(bloodPressureForm);
+
+        // Rolling averages are calculated from entries in the preceding N days.
+        const bloodPressureAveragesTable = document.createElement("table");
+        bloodPressureAveragesTable.className = "measurements-trend-table";
+        bloodPressureAveragesTable.innerHTML = `
+            <thead>
+                <tr>
+                    <th>Period</th>
+                    <th>Systolic</th>
+                    <th>Diastolic</th>
+                    <th>Heart rate</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        `;
+
+        const averagePeriods = [
+            { label: "Last 3 days", days: 3 },
+            { label: "Last 7 days", days: 7 },
+            { label: "Last 14 days", days: 14 },
+            { label: "Last 30 days", days: 30 },
+            { label: "Last 1 year", days: 365 },
+            { label: "Last 2 years", days: 730 }
+        ];
+
+        const averagesBody = bloodPressureAveragesTable.querySelector("tbody");
+        const nowSeconds = Math.floor(Date.now() / 1000);
+
+        averagePeriods.forEach(period => {
+            const startTimestamp = nowSeconds - period.days * 86400;
+            const entries = bloodPressureEntries.filter(entry =>
+                entry.timestamp >= startTimestamp && entry.timestamp <= nowSeconds
+            );
+
+            const average = key => {
+                if (!entries.length) return "—";
+                const value = entries.reduce((sum, entry) => sum + entry[key], 0) / entries.length;
+                return value.toFixed(1);
+            };
+
+            const row = document.createElement("tr");
+            row.innerHTML = `
+                <td>${period.label}</td>
+                <td>${average("systolic")}</td>
+                <td>${average("diastolic")}</td>
+                <td>${average("heartRate")}</td>
+            `;
+            averagesBody.appendChild(row);
+        });
+
+        bloodPressureSection.appendChild(bloodPressureAveragesTable);
+
+        // All blood pressure entries; collapsed by default.
+        const bloodPressureHistoryDetails = document.createElement("details");
+        bloodPressureHistoryDetails.className = "measurements-disclosure";
+        const bloodPressureHistorySummary = document.createElement("summary");
+        bloodPressureHistorySummary.textContent = `Blood Pressure Entries (${bloodPressureEntries.length})`;
+        bloodPressureHistoryDetails.appendChild(bloodPressureHistorySummary);
+
+        const bloodPressureHistoryTable = document.createElement("table");
+        bloodPressureHistoryTable.className = "measurements-trend-table";
+        bloodPressureHistoryTable.innerHTML = `
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Blood pressure</th>
+                    <th>Heart rate</th>
+                    <th>Delete</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        `;
+
+        const bloodPressureHistoryBody = bloodPressureHistoryTable.querySelector("tbody");
+        const sortedBloodPressureEntries = [...bloodPressureEntries]
+            .sort((a, b) => b.timestamp - a.timestamp);
+
+        if (!sortedBloodPressureEntries.length) {
+            const emptyRow = document.createElement("tr");
+            emptyRow.innerHTML = '<td colspan="4">No blood pressure entries yet.</td>';
+            bloodPressureHistoryBody.appendChild(emptyRow);
+        }
+
+        sortedBloodPressureEntries.forEach(entry => {
+            const row = document.createElement("tr");
+            const date = new Date(entry.timestamp * 1000);
+
+            const dateCell = document.createElement("td");
+            dateCell.textContent = date.toLocaleString();
+
+            const pressureCell = document.createElement("td");
+            pressureCell.textContent = `${entry.systolic}/${entry.diastolic} mmHg`;
+
+            const heartRateCell = document.createElement("td");
+            heartRateCell.textContent = `${entry.heartRate} bpm`;
+
+            const deleteCell = document.createElement("td");
+            deleteCell.style.textAlign = "right";
+
+            const deleteButton = document.createElement("button");
+            deleteButton.type = "button";
+            deleteButton.className = "measurements-delete-button";
+            deleteButton.textContent = "×";
+            deleteButton.title = "Delete this blood pressure entry";
+            deleteButton.setAttribute("aria-label", `Delete blood pressure entry from ${date.toLocaleString()}`);
+
+            deleteButton.addEventListener("click", async () => {
+                if (!entry.id) {
+                    alert("Cannot delete: Firestore document ID is missing.");
+                    return;
+                }
+
+                if (!confirm(`Delete the ${entry.systolic}/${entry.diastolic} mmHg entry from ${date.toLocaleString()}?`)) {
+                    return;
+                }
+
+                deleteButton.disabled = true;
+                try {
+                    await deleteDoc(doc(bloodPressureCollection, entry.id));
+                    bloodPressureEntries = bloodPressureEntries.filter(item => item.id !== entry.id);
+                    renderMeasurements();
+                } catch (error) {
+                    console.error("Error deleting blood pressure entry:", error);
+                    alert("Failed to delete blood pressure entry. Check database rules.");
+                    deleteButton.disabled = false;
+                }
+            });
+
+            deleteCell.appendChild(deleteButton);
+            row.append(dateCell, pressureCell, heartRateCell, deleteCell);
+            bloodPressureHistoryBody.appendChild(row);
+        });
+
+        bloodPressureHistoryDetails.appendChild(bloodPressureHistoryTable);
+        bloodPressureSection.appendChild(bloodPressureHistoryDetails);
+        measurementsContent.appendChild(bloodPressureSection);
 
         // ==================================================
         // WEIGHT FIRST: input, chart, trend table, and history
@@ -437,7 +685,11 @@ export function createMeasurementsModule({
         // Most recent 30 weigh-ins and delete controls.
         const historySection = document.createElement("section");
         historySection.className = "chart-panel";
-        historySection.innerHTML = "<h3>Recent Weight Entries (Last 30)</h3>";
+        const weightHistoryDetails = document.createElement("details");
+        weightHistoryDetails.className = "measurements-disclosure";
+        const weightHistorySummary = document.createElement("summary");
+        weightHistorySummary.textContent = "Recent Weight Entries (Last 30)";
+        weightHistoryDetails.appendChild(weightHistorySummary);
 
         const historyList = document.createElement("div");
         historyList.style.display = "flex";
@@ -473,14 +725,7 @@ export function createMeasurementsModule({
                 "aria-label",
                 `Delete weight entry from ${date.toLocaleDateString()}`
             );
-            deleteButton.style.color = "#dc3545";
-            deleteButton.style.background = "transparent";
-            deleteButton.style.border = "none";
-            deleteButton.style.fontSize = "22px";
-            deleteButton.style.fontWeight = "bold";
-            deleteButton.style.cursor = "pointer";
-            deleteButton.style.padding = "2px 10px";
-            deleteButton.style.lineHeight = "1";
+            deleteButton.className = "measurements-delete-button";
 
             deleteButton.addEventListener("click", async () => {
                 if (!entry.id) {
@@ -509,7 +754,8 @@ export function createMeasurementsModule({
             historyList.appendChild(row);
         });
 
-        historySection.appendChild(historyList);
+        weightHistoryDetails.appendChild(historyList);
+        historySection.appendChild(weightHistoryDetails);
         measurementsContent.appendChild(historySection);
 
         // ==================================================
@@ -730,6 +976,40 @@ export function createMeasurementsModule({
                 if (getActiveView() === "measurements") {
                     measurementsContent.innerHTML =
                         "<p>Failed to load measurements. Check database rules.</p>";
+                }
+            }
+        );
+
+        onSnapshot(
+            query(bloodPressureCollection, orderBy("timestamp", "asc")),
+            (snapshot) => {
+                bloodPressureEntries = snapshot.docs.map(snapshotDoc => {
+                    const data = snapshotDoc.data();
+                    return {
+                        id: snapshotDoc.id,
+                        timestamp: Number(data.timestamp),
+                        systolic: Number(data.systolic),
+                        diastolic: Number(data.diastolic),
+                        heartRate: Number(data.heartRate)
+                    };
+                }).filter(entry =>
+                    Number.isFinite(entry.timestamp) &&
+                    Number.isFinite(entry.systolic) &&
+                    Number.isFinite(entry.diastolic) &&
+                    Number.isFinite(entry.heartRate)
+                );
+
+                bloodPressureLoaded = true;
+                if (getActiveView() === "measurements") {
+                    renderMeasurements();
+                }
+            },
+            (error) => {
+                console.error("Error loading blood pressure entries: ", error);
+                bloodPressureLoaded = true;
+                if (getActiveView() === "measurements") {
+                    measurementsContent.innerHTML =
+                        "<p>Failed to load blood pressure entries. Check database rules.</p>";
                 }
             }
         );

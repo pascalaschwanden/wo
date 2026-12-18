@@ -101,6 +101,23 @@ button:hover {
     background-color: #0056b3;
 }
 
+body.auth-pending > :not(script) {
+    display: none;
+}
+
+.auth-gate {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    box-sizing: border-box;
+}
+
+.auth-gate form {
+    width: min(100%, 360px);
+    margin: 0;
+}
+
 .view-tabs, .chart-tabs {
     display: flex;
     flex-wrap: wrap;
@@ -438,7 +455,7 @@ padding: 0 0 0 20px;
 }
     </style>
 </head>
-<body>
+<body class="auth-pending">
 
     <h2>Log Workout</h2>
     <form id="workoutForm">
@@ -766,6 +783,40 @@ The Law of Diminishing ReturnsSports science landmark meta-analyses—such as th
         import { buildFatigueState } from "./js/tabs/FatigueModel.js";
         import { renderFatigueView } from "./js/tabs/FatigueView.js";
         import { createMeasurementsModule } from "./js/tabs/Measurements.js";
+
+        const authenticationStorageKey = "workoutTrackerAuthenticated";
+        const authenticationPassword = "letitgo";
+
+        if (localStorage.getItem(authenticationStorageKey) !== "true") {
+            document.body.classList.remove("auth-pending");
+            document.body.innerHTML = `
+                <main class="auth-gate">
+                    <form id="authenticationForm">
+                        <h2>Workout Tracker</h2>
+                        <input id="authenticationPassword" type="password" autocomplete="current-password" placeholder="Password" required autofocus>
+                        <button type="submit">Continue</button>
+                    </form>
+                </main>
+            `;
+
+            const authenticationForm = document.getElementById("authenticationForm");
+            const authenticationInput = document.getElementById("authenticationPassword");
+            authenticationForm.addEventListener("submit", (event) => {
+                event.preventDefault();
+                if (authenticationInput.value !== authenticationPassword) {
+                    authenticationInput.setCustomValidity("Incorrect password.");
+                    authenticationInput.reportValidity();
+                    return;
+                }
+                authenticationInput.setCustomValidity("");
+                localStorage.setItem(authenticationStorageKey, "true");
+                window.location.reload();
+            });
+
+            throw new Error("Authentication required.");
+        }
+
+        document.body.classList.remove("auth-pending");
 
         // Firebase web app configuration. These values are safe to include in a static GitHub Pages site.
         const firebaseConfig = {
