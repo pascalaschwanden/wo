@@ -2323,14 +2323,16 @@ workouts.forEach((workout, workoutIndex) => {
                         <div class="counter">${count}</div>
                     `;
 
-                    const counter = btn.querySelector(".counter");
                     setVolumeButtonState(btn, count, greenMin);
 
-                    btn.addEventListener("click", async () => {
-                        count += 1;
+                    const linkedButtons = [btn];
+                    const updateCounter = async (increment) => {
+                        count += increment;
                         volumeCounters[counterKey] = count;
-                        counter.textContent = count;
-                        setVolumeButtonState(btn, count, greenMin);
+                        linkedButtons.forEach((linkedButton) => {
+                            linkedButton.querySelector(".counter").textContent = count;
+                            setVolumeButtonState(linkedButton, count, greenMin);
+                        });
                         await saveVolumeCounters();
                         renderVolumeWhenReady();
 
@@ -2339,9 +2341,29 @@ workouts.forEach((workout, workoutIndex) => {
 				document.querySelector('#backupButton')?.click();
 				window.hasSaved = 1;
 			}
+                    };
+
+                    btn.addEventListener("click", async () => {
+                        await updateCounter(1);
                     });
 
                     grid.appendChild(btn);
+
+                    if (sectionName === "Other" && label === "Cardio 2m") {
+                        const tenMinuteButton = document.createElement("button");
+                        tenMinuteButton.className = "exercise-btn";
+                        tenMinuteButton.innerHTML = `
+                            <div class="icon">${icon}</div>
+                            <div class="label">Cardio 10m</div>
+                            <div class="counter">${count}</div>
+                        `;
+                        linkedButtons.push(tenMinuteButton);
+                        setVolumeButtonState(tenMinuteButton, count, greenMin);
+                        tenMinuteButton.addEventListener("click", async () => {
+                            await updateCounter(5);
+                        });
+                        grid.appendChild(tenMinuteButton);
+                    }
                 });
 
                 section.appendChild(title);

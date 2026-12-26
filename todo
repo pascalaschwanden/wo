@@ -1,5 +1,3 @@
-- add super basic authentication to prevent others from using this app.  you can prompt for a password.
-hardcode the password as "letitgo".  i don't want to enter the password everytime, so do some cookie thing or something.
 
 
 On the tips tab, put an input box long enough for me to enter tips sentences and add a button to submit.  when the button is pushed, it should persist that tip in the DB and display all tips below that input box.
