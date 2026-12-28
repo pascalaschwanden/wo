@@ -56,8 +56,8 @@ function createPeriodSetChartPanel() {
         <div class="fatigue-period-header">
             <h3>Total Sets</h3>
             <div class="fatigue-period-toggle">
-                <button type="button" data-period="week">Weeks</button>
-                <button type="button" data-period="month" class="active">Months</button>
+                <button type="button" data-period="week" class="active">Weeks</button>
+                <button type="button" data-period="month">Months</button>
                 <button type="button" data-period="year">Years</button>
             </div>
         </div>
@@ -158,8 +158,8 @@ function createCardioChartPanel() {
         <div class="fatigue-period-header">
             <h3>Cardio</h3>
             <div class="fatigue-period-toggle">
-                <button type="button" data-period="week">Weeks</button>
-                <button type="button" data-period="month" class="active">Months</button>
+                <button type="button" data-period="week" class="active">Weeks</button>
+                <button type="button" data-period="month">Months</button>
                 <button type="button" data-period="year">Years</button>
             </div>
         </div>
@@ -372,10 +372,10 @@ export function renderFatigueView(container, currentCharts, state, helpers) {
     container.appendChild(periodSetPanel);
 
     let periodSetChart = createPeriodSetChart(
-        periodSetPanel.querySelector("canvas"),
-        state.monthlySetTotals || [],
-        "month"
-    );
+    periodSetPanel.querySelector("canvas"),
+    getPeriodData(state, "week"),
+    "week"
+);
 
     const periodButtons = periodSetPanel.querySelectorAll(
         ".fatigue-period-toggle button"
@@ -407,10 +407,10 @@ export function renderFatigueView(container, currentCharts, state, helpers) {
     container.appendChild(cardioPanel);
 
     let cardioChart = createCardioChart(
-        cardioPanel.querySelector("canvas"),
-        state.monthlySetTotals || [],
-        "month"
-    );
+    cardioPanel.querySelector("canvas"),
+    getPeriodData(state, "week"),
+    "week"
+);
 
     const cardioButtons = cardioPanel.querySelectorAll(
         ".fatigue-period-toggle button"
