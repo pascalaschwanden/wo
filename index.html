@@ -671,6 +671,7 @@ padding: 0 0 0 20px;
 	<tr><td>Upper body sets</td>	<td><div class='totals0'></div></td></tr>
 	<tr><td>Lower body sets</td>	<td><div class='totals1'></div></td></tr>
 	<tr><td>Other sets</td>		<td><div class='totalsOther'></div></td></tr>
+	<tr><td>Compound sets</td>		<td><div class='compoundSets'></div></td></tr>
 	<tr><td>Total Sets</td>		<td><div class='totals2'></div></td></tr>
 	<tr><td>Workout time (hrs)</td>	<td><div class='totals3'></div></td></tr>
 </table>
@@ -3709,6 +3710,32 @@ Object.entries(volumeSections).forEach(([sectionName, exercises]) => {
 
 }
 
+function countCompoundSets(data) {
+    const groups = [
+        ["Squats", "Bulgarian", "LegExt, Sissy"],
+        ["Deadlifts, RDL"],
+        ["Push Type"],
+        ["Front Delt"],
+        ["Horizontal Pull"],
+        ["Vertical Pull"]
+    ];
+
+    const counts = groups.map(group => {
+        return data.reduce((total, workout) => {
+            return total + workout.items.reduce((sum, item) => {
+                return sum + (
+                    group.includes(item.bodyPart)
+                        ? Number(item.sets) || 0
+                        : 0
+                );
+            }, 0);
+        }, 0);
+    });
+
+    const total = counts.reduce((sum, count) => sum + count, 0);
+
+    return `${total} (${counts.join(", ")})`;
+}
 
 function countAllSets(data) {
   return data.reduce((totalSets, workout) => {
@@ -3717,6 +3744,8 @@ function countAllSets(data) {
     return totalSets + workoutTotal;
   }, 0);
 }
+
+
 
 const bodyPartTotals = [
     { key: "glutes", elementId: "glutesWorkout" },
@@ -3757,6 +3786,7 @@ function calculate() {
 	document.querySelector('.totals0').textContent = upper_count;
 	document.querySelector('.totals1').textContent = lower_count;
 	document.querySelector('.totalsOther').textContent = other_count;
+    document.querySelector('.compoundSets').textContent = countCompoundSets(alls);
 	document.querySelector('.totals2').textContent = all_count;
 	document.querySelector('.totals3').textContent = hours.toFixed(1);
 
