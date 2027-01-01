@@ -453,6 +453,7 @@ table.myInputs {
 font-size: 8px;
 padding: 0 0 0 20px;
 }
+     .plus-view[hidden] { display: none !important; }
     </style>
 </head>
 <body class="auth-pending">
@@ -545,6 +546,7 @@ padding: 0 0 0 20px;
  <!--       <button type="button" class="view-tab" data-view="analysis">Per</button>-->
         <button type="button" class="view-tab" data-view="next">Next</button>
         <button type="button" class="view-tab" data-view="benchmarks">Benchmarks</button>
+        <button type="button" class="view-tab" data-view="plus">Plus</button>
         <button type="button" class="view-tab" data-view="progress">Progress</button>
         <button type="button" class="view-tab" data-view="workout">Workout</button>
         <button type="button" class="view-tab" data-view="volume">Volume</button>
@@ -606,6 +608,8 @@ padding: 0 0 0 20px;
         <h2>Next</h2>
         <div id="nextTable" class="next-table-wrap">Loading next exercises...</div>
     </section>
+
+    <section id="plusView" class="plus-view" hidden></section>
 
     <section id="benchmarksView" class="benchmarks-view" hidden>
         <h2>Benchmarks</h2>
@@ -770,6 +774,7 @@ The Law of Diminishing ReturnsSports science landmark meta-analyses—such as th
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js";
         import { getFirestore, collection, addDoc, deleteDoc, doc, query, orderBy, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js";
+        import { createPlusModule } from "./js/tabs/Plus.js";
         import { buildAnalysisTables } from "./js/tabs/AnalysisModel.js";
         import { renderAnalysis as renderAnalysisView } from "./js/tabs/AnalysisView.js";
         import { buildBenchmarkState } from "./js/tabs/BenchmarksModel.js";
@@ -884,6 +889,7 @@ The Law of Diminishing ReturnsSports science landmark meta-analyses—such as th
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
         let activeView = "charts";
+        const plusModule = createPlusModule(document.getElementById("plusView"));
         const measurementsModule = createMeasurementsModule({
             db, Chart, collection, addDoc, deleteDoc, doc, query, orderBy, onSnapshot,
             getDateLabel, getDateInputValue,
@@ -2494,6 +2500,8 @@ workouts.forEach((workout, workoutIndex) => {
 
         function setActiveView(view) {
             activeView = view;
+            plusModule.view.hidden = view !== "plus";
+            if (view === "plus") plusModule.render(latestEntries);
             chartsView.hidden = view !== "charts";
             analysisView.hidden = view !== "analysis";
             nextView.hidden = view !== "next";

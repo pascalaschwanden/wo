@@ -1,3 +1,25 @@
+this feature should be placed into a file called Plus.js
+
+Create a new tab called "Plus".  at the top there should be a time period selector with these possibilities
+ (2 months, 3 months, 4 months, 6 months, 12 months), and a Start Date (default is whatever the current date is )
+ then there should be one table that shows the following excercises in this order
+(Bench Press, Bench Press - Incline 45, Military Press, Barbell Row, Chin ups, Pull ups, Deadlift, Squat, Squat - bulgarian
+and another table with these excercises: Calf Raises single, Barbell Bicep Curl, Bicep curl - incline 60, overhead tricep extention,
+Preacher Curls, Skull Crushers, Finger Curl - barbell, Palm-down wrist curl, palm-up wrist curl, Reverse grip barbell curl,
+Front Raise - incline 45 DB, Lying Side Raise, Lying Reverse Fly, Side Laterals, Hip Thrusts, Leg Curl - Single DIY
+
+each row should show any increases in reps that were accomplished for the heaviest weight for that excercise.  the first column
+shows the excercise name.  the 2nd to 6th columns show the number of rep increases in a given time period based on what time period is selected.
+for instance if 2 months is selected and the start date is jan 1st 2027, so the 2nd column should be Jan/Feb of 2027,
+  3rd col should be Nov/Dec of 2026, 4th col should be Sept/Oct of 2026, 5th column should be July/Aug of 2026, 6th col should be Apr/Jun of 2026.
+ if they select say 4months, then first col is Jan to Apr of 2027, 2nd column should be Sept-Dec of 2026, 3rd should be May - Aug of 2026, etc
+the 2nd col should always be based on the start date and go backwards from there.  so if the date is Oct 2027 then it should be Sept-Dec of 2027.
+
+to see how many reps increased in a time period, compare the latest rep count in this time period vs the latest rep count from the last time period.
+
+
+
+
 
 
 On the tips tab, put an input box long enough for me to enter tips sentences and add a button to submit.  when the button is pushed, it should persist that tip in the DB and display all tips below that input box.
