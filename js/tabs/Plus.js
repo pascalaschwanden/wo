@@ -8,12 +8,13 @@ const groups = [
         "Squat - bulgarian"
     ]],
     ["Other exercises", [
+        "Deadlift - Romanian",
         "Calf Raises, single", "Barbell Bicep Curl", "Bicep curl - incline 60",
         "Overhead tricep extention", "Preacher Curls", "Skull Crushers",
         "Finger Curl - barbell", "Palm-down Wrist Curl", "Palm-up Wrist Curl",
         "Reverse Grip Barbell Curl", "Front Raise - Incline 45 DB",
         "Lying Side Raise", "Lying Reverse Fly", "Side Laterals",
-        "Hip Thrust", "Leg Curl - Single DIY", "Squat - sissy"
+        "Hip Thrust", "Leg Curl - Single DIY", "Squat - sissy", "Leg extension, incline"
     ]]
 ];
 
@@ -123,7 +124,8 @@ export function createPlusModule(view) {
             title.textContent = heading;
             tables.append(title);
             const table = document.createElement("table");
-            table.style.cssText = "border-collapse:collapse;width:100%;max-width:100%;table-layout:fixed;margin-bottom:24px;font-size:12px";
+            table.style.cssText = "border-collapse:collapse;width:100%;max-width:100%;table-layout:fixed;margin-bottom:24px;";
+            table.className = "mope";
             const header = table.createTHead().insertRow();
             for (const label of ["Exercise", ...periods.slice(0, 5).map(periodLabel)]) {
                 const th = document.createElement("th");
@@ -136,7 +138,12 @@ export function createPlusModule(view) {
                 const sets = periods.map(period => latestRepsByWeight(entries, exercise, period));
                 const row = body.insertRow();
                 const name = row.insertCell();
-                name.textContent = exercise;
+
+                name.textContent = exercise.length > 11
+                    ? exercise.slice(0, 11) + "..."
+                    : exercise;
+
+                name.title = exercise;
                 name.style.cssText = "border:1px solid #aaa;padding:5px 6px;width:190px;white-space:normal;overflow-wrap:anywhere";
                 for (let i = 0; i < 5; i++) {
                     const cell = row.insertCell();
