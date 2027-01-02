@@ -13,7 +13,7 @@ const groups = [
         "Finger Curl - barbell", "Palm-down Wrist Curl", "Palm-up Wrist Curl",
         "Reverse Grip Barbell Curl", "Front Raise - Incline 45 DB",
         "Lying Side Raise", "Lying Reverse Fly", "Side Laterals",
-        "Hip Thrust", "Leg Curl - Single DIY"
+        "Hip Thrust", "Leg Curl - Single DIY", "Squat - sissy"
     ]]
 ];
 
@@ -60,8 +60,17 @@ function latestRepsByWeight(entries, exercise, period) {
             time < period.start.getTime() || time >= period.end.getTime()) continue;
 
         const existing = byWeight.get(weight);
-        if (!existing || time > existing.time) {
-            byWeight.set(weight, { reps, time });
+        if (!existing) {
+            byWeight.set(weight, { reps, time, firstReps: reps, firstTime: time });
+        } else {
+            if (time < existing.firstTime) {
+                existing.firstReps = reps;
+                existing.firstTime = time;
+            }
+            if (time > existing.time) {
+                existing.reps = reps;
+                existing.time = time;
+            }
         }
     }
     return byWeight;
@@ -73,11 +82,15 @@ function comparePeriods(current, previous) {
     const details = [];
     for (const [weight, currentSet] of current) {
         const previousSet = previous.get(weight);
-        if (!previousSet) continue;
-        const delta = currentSet.reps - previousSet.reps;
+        // Without a prior-period set at this weight, compare only the
+        // first and last logged sets at this weight in the current period.
+        // A single observation has no baseline and contributes nothing.
+        if (!previousSet && currentSet.firstTime === currentSet.time) continue;
+        const baseline = previousSet ? previousSet.reps : currentSet.firstReps;
+        const delta = currentSet.reps - baseline;
         total += delta;
         comparisons++;
-        details.push(`${weight} lb: ${previousSet.reps} → ${currentSet.reps} reps (${delta > 0 ? "+" : ""}${delta})`);
+        details.push(`${weight} lb: ${baseline} → ${currentSet.reps} reps (${delta > 0 ? "+" : ""}${delta})${previousSet ? "" : " (within current period)"}`);
     }
     return { total, comparisons, details };
 }
@@ -93,7 +106,7 @@ export function createPlusModule(view) {
           </select></label>
           <label>Start date<br><input type="date" data-plus-date></label>
         </div>
-        <p style="margin:0 20px 16px">Each value sums rep changes at matching weights only, comparing the latest set at each weight in consecutive periods. A dash means there are no matching weights to compare. Hover over a value for the breakdown.</p>
+        <p style="margin:0 20px 16px">Each value sums rep changes at each weight, using the latest set in consecutive periods. For weights absent from the previous period, compare the first and latest sets within the current period instead. A single set at a new weight has no comparison and is excluded. Weights found only in the previous period are excluded. A dash means no comparable sets were found. Hover over a value for the breakdown.</p>
         <div data-plus-tables style="overflow-x:auto;padding:0 20px"></div>`;
     const monthsInput = view.querySelector("[data-plus-months]");
     const dateInput = view.querySelector("[data-plus-date]");
@@ -132,11 +145,11 @@ export function createPlusModule(view) {
                     const result = comparePeriods(current, previous);
                     if (result.comparisons === 0) {
                         cell.textContent = "—";
-                        cell.title = "No weights were recorded in both periods";
+                        cell.title = "No comparable sets at matching weights or within this period";
                         continue;
                     }
                     cell.textContent = result.total > 0 ? `+${result.total}` : String(result.total);
-                    cell.title = result.details.join("\\n");
+                    cell.title = result.details.join("\n");
                 }
             }
             tables.append(table);
